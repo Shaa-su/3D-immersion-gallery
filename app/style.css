@@ -10,3 +10,5 @@ header .back,header .github{min-height:44px;font:14px Consolas,monospace;letter-
 
 footer{bottom:1.6vh;gap:6px}nav button{padding-inline:clamp(9px,1vw,22px)}footer p{font-size:12px}
 .shade{background:linear-gradient(#01080ce6,transparent 20%,transparent 78%,#02060988)}@media(max-height:760px) and (min-width:701px){nav span{display:none}nav button{width:clamp(46px,6vw,88px);justify-content:center;min-height:44px}footer{gap:4px}}
+.controls{display:flex;align-items:center}.lamp{display:grid;place-items:center;width:44px;color:#aec0c6}.lamp[aria-pressed=true]{color:#ffdc97;filter:drop-shadow(0 0 5px #ffc65580)}.lamp:hover{color:white}@media(max-width:540px){.sound span{display:none}}@media(max-width:390px){.lamp{position:absolute;right:3vw;top:42px;background:#071015ad;border-radius:50%}}
+header .github.repository{top:96px}

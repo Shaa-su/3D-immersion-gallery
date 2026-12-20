@@ -5,7 +5,7 @@ import {useMemo,useEffect} from 'react'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
-type Props={id:number,hover:number,pick:(i:number)=>void,over:(i:number)=>void}
+type Props={lit:boolean,id:number,hover:number,pick:(i:number)=>void,over:(i:number)=>void}
 const spots=[[-3.14,.15,1.51],[3.83,.6,-.86],[2.58,.56,.46],[-2.98,.71,-.38],[3.58,.56,1.12]]
 const ink=0x161d23,gold=0xcd9550,steel=0x596571
 const glow=(color:number)=>new T.MeshBasicMaterial({color})
@@ -108,10 +108,10 @@ function build(spots:number[][]){
  function panel(g:T.Object3D,w:number,h:number,z:number,paint:(c:CanvasRenderingContext2D)=>void){
  return mesh(g,0,0,z,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture(paint)}))
  }
- const monitor=group(root)
+ const monitor=group(root),codeMonitor=group(root)
  for(const side of [false,true]){
  const x=side?1.8:-.98,w=side?1.42:3.82,h=side?2.46:2.12
- const g=group(side?root:monitor,x,1.65,-1.35)
+ const g=group(side?codeMonitor:monitor,x,1.65,-1.35)
  g.rotation.y=side?-.32:.07
  shadow(x,-1.31,2,1.35)
  box(g,0,-1.59,0,1.19,.1,.83,ink,.045)
@@ -124,10 +124,11 @@ function build(spots:number[][]){
  if(side){
  c.scale(3,1);c.font='bold 12px monospace'
  const lines=['const projects = [','  "Shaasu Journal",','  "HoloStream",','  "DentalKey",','  "RolexNiMossing",','  "ArchitecturaLink" ',']','','export function explore(id) {','  return projects[id]','}','']
- for(let i=0;i<32;i++){
+ for(let i=0;i<28;i++){
  c.fillStyle=['#65dfea','#e6ad71','#86becc','#bcdbd7'][i%4]
  c.fillText(String(i+1).padStart(2,'0')+'   '+lines[i%12],18,24+i*15)
  }
+ c.fillStyle='#f5c68b';c.font='bold 24px monospace';c.fillText('$ Gallery repo ↗',18,475)
  }else{
  c.font='26px monospace';c.fillText('~/portfolio  $ whoami',80,175)
  c.font='bold 132px monospace';c.fillText('SHAASU_',74,311)
@@ -148,14 +149,16 @@ function build(spots:number[][]){
  ball(root,1.07,.12,1,.231,.14,.37,ink);box(root,1.07,.255,.91,.027,.016,.09,ice)
  // Pivoting brass task light
  shadow(-4.62,-1,1.7,1.3)
- disc(root,-4.62,.08,-1,.51,.16,ink)
+ const fixture=group(root),bulb=glow(0xffde97)
+ disc(fixture,-4.62,.08,-1,.51,.16,ink)
  for(const [x,y,a] of [[-4.96,.96,.41],[-4.68,2.29,-.88]]){
- for(const dx of [-.055,.055])disc(root,x+dx,y,-1,.032,1.79,gold).rotation.z=a
+ box(fixture,x,y,-1,.23,1.8,.18,new T.MeshBasicMaterial({visible:false})).rotation.z=a
+ for(const dx of [-.055,.055])disc(fixture,x+dx,y,-1,.032,1.79,gold).rotation.z=a
  }
- disc(root,-5.32,1.77,-1,.13,.21,steel).rotation.x=Math.PI/2
- const lamp=group(root,-3.98,2.65,-1);lamp.rotation.z=.4
+ disc(fixture,-5.32,1.77,-1,.13,.21,steel).rotation.x=Math.PI/2
+ const lamp=group(fixture,-3.98,2.65,-1);lamp.rotation.z=.4
  disc(lamp,0,0,0,.24,.56,ink,.57);disc(lamp,0,-.282,0,.56,.034,gold)
- disc(lamp,0,-.303,0,.52,.02,amber);ball(lamp,0,-.31,0,.18,.15,.18,amber)
+ disc(lamp,0,-.303,0,.52,.02,bulb);ball(lamp,0,-.31,0,.18,.15,.18,bulb)
  // Coffee and paper
  const mug=group(root,-4.63,0,.04)
  shadow(mug.position.x,mug.position.z,1.33,1.1)
@@ -265,14 +268,15 @@ function build(spots:number[][]){
  mesh(target,0,0,0,new T.SphereGeometry(.21,12,8),hit).position.copy(markers[i].position)
  return target
  })
- const hits=[...targets,monitor]
- return {root,objects,markers,targets,steam,vapor,hits,chest,fans}
+ const hits=[...targets,monitor,fixture,codeMonitor]
+ return {root,objects,markers,targets,steam,vapor,hits,chest,fans,bulb}
 }
 
-function Scene({id,hover,pick,over}:Props){
+function Scene({lit,id,hover,pick,over}:Props){
  const ratioNow=useThree(s=>s.size.width/s.size.height)
  const layout=ratioNow<.89?narrow:spots
- const {root,objects,markers,targets,steam,vapor,hits,chest,fans}=useMemo(()=>build(layout),[layout])
+ const {root,objects,markers,targets,steam,vapor,hits,chest,fans,bulb}=useMemo(()=>build(layout),[layout])
+ useEffect(()=>{bulb.color.setHex(lit?0xffde97:0x32383a)},[lit,bulb])
  const {gl,camera}=useThree()
  useEffect(()=>{
    const canvas=gl.domElement, ray=new T.Raycaster(), pointer=new T.Vector2()
@@ -330,7 +334,7 @@ function Scene({id,hover,pick,over}:Props){
  })
  return <>
  <hemisphereLight args={[0xc8edff,0x604437,1.16]}/>
- <pointLight position={[-3.69,2.13,-.85]} color="#ffac58" intensity={29}/>
+ <pointLight position={[-3.69,2.13,-.85]} color="#ffac58" intensity={lit?29:0}/>
  <pointLight position={[3.82,2.4,.69]} color="#ffbb74" intensity={8}/>
  <pointLight position={[-.55,1.45,-.83]} color="#31dfff" intensity={hover===targets.length?4:1.45}/>
  <directionalLight position={[2,4,-6]} color="#62dcff" intensity={1.45}/>
@@ -341,6 +345,8 @@ function Scene({id,hover,pick,over}:Props){
 export default function Room(props:Props){
  return <Canvas camera={{position:[0,4.8,9.5],fov:35}} dpr={[1,1.6]} gl={{antialias:true,toneMapping:T.NoToneMapping}} style={{cursor:props.hover>=0?'pointer':'default'}}><Scene {...props}/></Canvas>
 }
+
+
 
 
 

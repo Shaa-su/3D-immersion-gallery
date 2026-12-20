@@ -49,12 +49,16 @@ export default function Page(){
  useEffect(()=>{enable(!!document.createElement('canvas').getContext('webgl2'))},[])
  useEffect(()=>{if(id>=0)dialog.current?.showModal();else dialog.current?.close()},[id])
  const p=projects[id]
- function pick(i:number){over(-1);if(i===projects.length){github.current?.click();return}set(i)}
+ const [lit,setLit]=useState(true)
+ const lampId=projects.length+1
+ const repoId=lampId+1
+ const repository=useRef<HTMLAnchorElement>(null)
+ function pick(i:number){if(i===lampId){setLit(on=>!on);return}over(-1);if(i===repoId){repository.current?.click();return}if(i===projects.length){github.current?.click();return}set(i)}
  return <main className={p?'view':''}>
- <div className={gpu===false?"world fallback":"world"}>{gpu&&<Room id={id} hover={hover} pick={pick} over={over}/>}</div>
+ <div className={gpu===false?"world fallback":"world"}>{gpu&&<Room lit={lit} id={id} hover={hover} pick={pick} over={over}/>}</div>
  <div className="shade"/>
- <header><a className="back" href="https://www.thedon.dev/">← Back to Portfolio</a><a className="github" ref={github} href="https://github.com/Shaa-su" target="_blank" rel="noopener noreferrer" onFocus={()=>over(projects.length)} onBlur={()=>over(-1)}>GitHub profile ↗</a><PhilippineClock/><Sound/></header>
- <footer><p>{hover===projects.length?'$ open github.com/Shaa-su ↗':hover<0?'Select a project to explore':labels[hover]+'  /  '+projects[hover].title}</p>
+ <header><a className="back" href="https://www.thedon.dev/">← Back to Portfolio</a><a className="github" ref={github} href="https://github.com/Shaa-su" target="_blank" rel="noopener noreferrer" onFocus={()=>over(projects.length)} onBlur={()=>over(-1)}>GitHub profile ↗</a><a className="github repository" ref={repository} href="https://github.com/Shaa-su/3D-immersion-gallery" target="_blank" rel="noopener noreferrer" onFocus={()=>over(repoId)} onBlur={()=>over(-1)}>Gallery repository ↗</a><PhilippineClock/><div className="controls">{gpu&&<button className="lamp" aria-label="Desk lamp" title={lit?"Turn lamp off":"Turn lamp on"} aria-pressed={lit} onClick={()=>pick(lampId)}><svg width="19" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zM9 20h6m-5 3h4"/>{lit&&<path d="M12 16v-6m-3-2 3 3 3-3"/>}</svg></button>}<Sound/></div></header>
+ <footer><p>{hover===repoId?"$ Open gallery repository ↗":hover===lampId?(lit?"Turn desk lamp off":"Turn desk lamp on"):hover===projects.length?'$ open github.com/Shaa-su ↗':hover<0?'Select a project to explore':labels[hover]+'  /  '+projects[hover].title}</p>
  <nav aria-label="Projects">{order.map(i=><button key={i} onMouseEnter={()=>over(i)} onMouseLeave={()=>over(-1)} onClick={()=>pick(i)} className={hover===i?'active':''} aria-label={projects[i].title}><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"><path d={paths[i]}/></svg><span>{projects[i].title}</span></button>)}</nav></footer>
  <dialog aria-labelledby="title" ref={dialog} onCancel={()=>pick(-1)} onClick={e=>{if(e.target===dialog.current)pick(-1)}}>
  {p&&<article><div className="row"><small>PROJECT 0{order.indexOf(id)+1} / 05</small><button onClick={()=>pick(-1)} aria-label="Close">×</button></div>
@@ -63,4 +67,3 @@ export default function Page(){
  <button onClick={()=>pick(order[(order.indexOf(id)+1)%5])}>Next →</button></div></article>}
  </dialog></main>
 }
-

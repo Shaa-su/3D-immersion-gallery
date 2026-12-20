@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+<defs>
+ <linearGradient id="night" x2="0" y2="1"><stop stop-color="#020a13"/><stop offset=".5" stop-color="#17505a"/><stop offset="1" stop-color="#031016"/></linearGradient>
+ <pattern id="rooms" width="76" height="87" patternUnits="userSpaceOnUse">
+  <rect width="76" height="87" fill="#06131d"/>
+  <path stroke="#44818a" stroke-width="4" d="M4 7h7m6 0h7M51 37h7M15 68h7m6 0h7M61 82h7"/>
+  <path stroke="#c28e5c" stroke-width="4" d="M29 22h7M52 52h7m5 0h7"/>
+ </pattern>
+ <pattern id="rain" width="53" height="93" patternUnits="userSpaceOnUse"><path stroke="#d3ffff" opacity=".15" d="M23 3l-2 22M45 55l-1 15M9 28l-3 34"/></pattern>
+</defs>
+<rect width="1200" height="800" fill="url(#night)"/>
+<path fill="url(#rooms)" opacity=".34" d="M0 800V220h183v135h85V186h70v75h130v134h71V223h68v111h50V137h79v116h66v145h62V205h80v95h180v-91h76v591Z"/>
+<path fill="url(#rooms)" d="M0 800V340h78V143h108v306h66v-94h122v165h90V415h141v141h72V311h98v140h103V177h134v199h91V274h97v526Z"/>
+<rect width="1200" height="800" fill="url(#rain)"/>
+</svg>

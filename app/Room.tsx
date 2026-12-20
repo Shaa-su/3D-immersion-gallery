@@ -1,4 +1,6 @@
-import {Canvas,useFrame,useLoader,useThree} from '@react-three/fiber'
+import {sleepingDog} from './Dog'
+import City from './City'
+import {Canvas,useFrame,useThree} from '@react-three/fiber'
 import {useMemo,useEffect} from 'react'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -16,7 +18,7 @@ function texture(draw:(c:CanvasRenderingContext2D)=>void){
  return t
 }
 const narrow=[[-1.78,.15,2.68],[1.65,.6,-.42],[0,.56,2.64],[-2,.71,.32],[1.69,.56,2.67]]
-function build(city:T.Texture,spots:number[][]){
+function build(spots:number[][]){
  const root=new T.Group()
  function group(g:T.Object3D,x=0,y=0,z=0){
  const a=new T.Group();g.add(a);a.position.set(x,y,z);return a
@@ -40,10 +42,9 @@ function build(city:T.Texture,spots:number[][]){
  function shadow(x:number,z:number,w:number,d:number,y=.009){
  mesh(root,x,y,z,new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:stain,transparent:true,depthWrite:false})).rotation.x=-Math.PI/2
  }
- city.colorSpace=T.SRGBColorSpace
- mesh(root,0,1,-5,new T.PlaneGeometry(25,12.5),new T.MeshBasicMaterial({map:city}))
  for(const x of [-8,-4.7,3.6,7])box(root,x,2,-4.7,.16,12,.24,ink)
  for(let i=0;i<12;i++)box(root,0,3.8+i*.21,-4.5,24,.05,.39,ink).rotation.x=.33
+ box(root,0,-12.16,-3.85,90,24,.12,glow(0x04080b))
  box(root,0,-.22,-3,22,.34,1,ink)
  const wood=texture(c=>{
  c.fillStyle='#58362a';c.fillRect(0,0,1024,512)
@@ -53,7 +54,56 @@ function build(city:T.Texture,spots:number[][]){
  }
  for(let i=1;i<10;i++){c.fillStyle='#120b09';c.fillRect(0,i*52,1024,1)}
  })
- box(root,0,-.14,0,24,.28,7.7,new T.MeshStandardMaterial({map:wood,roughness:.53}),.06)
+ const portrait=spots===narrow
+ const edge=portrait?3.85:2.66
+ box(root,0,-.14,(edge-3.85)/2,24,.28,edge+3.85,new T.MeshStandardMaterial({map:wood,roughness:.53}),.06)
+ const floor=-1.96
+ box(root,0,floor-.06,3,30,.12,15,new T.MeshStandardMaterial({map:wood,color:0x79635d,roughness:.77}))
+ const leg=portrait?2.63:5.17
+ for(const sign of [-1,1]){
+   box(root,sign*leg,-1.1,edge-.42,.19,1.72,.44,ink,.03)
+   box(root,sign*leg,floor+.07,edge-1,.32,.14,2,ink,.04)
+   shadow(sign*leg,edge-.64,1,3,floor+.005)
+ }
+ function cord(g:T.Object3D,path:number[][],radius:number,color:number){
+   const curve=new T.CatmullRomCurve3(path.map(([x,y,z])=>new T.Vector3(x,y,z)))
+   mesh(g,0,0,0,new T.TubeGeometry(curve,18,radius,6,false),color)
+ }
+ for(const s of [0,.08])cord(root,[[-1,-.26,-.6],[-.6,-.87-s,-.53],[1,-1.14-s,-.45],[2.65,-.85,-.2],[3.5,-1.45,.7]],.026,0x070a0e)
+ box(root,0,-.286,edge-.035,18,.018,.03,glow(0x49838c))
+ const wash=texture(c=>{
+   const gradient=c.createLinearGradient(0,0,0,512)
+   gradient.addColorStop(0,'#49e2ff00');gradient.addColorStop(.5,'#49e2ff40');gradient.addColorStop(1,'#49e2ff00')
+   c.fillStyle=gradient;c.fillRect(0,0,1024,512)
+ })
+ mesh(root,0,floor+.003,edge-.6,new T.PlaneGeometry(24,4),new T.MeshBasicMaterial({map:wash,transparent:true,depthWrite:false,blending:T.AdditiveBlending})).rotation.x=-Math.PI/2
+ const pc=group(root,portrait?1.69:3.91,floor,edge-.93)
+ pc.rotation.y=-.22
+ shadow(pc.position.x,pc.position.z,2.35,2.55,floor+.009)
+ box(pc,0,.83,0,1,1.64,1.39,0x11171e,.06)
+ box(pc,0,.84,.697,.91,1.51,.035,0x05090e,.03)
+ const fans=[.48,1.18].map(y=>{
+   ring(pc,0,y,.727,.305,.016,glow(0x64c9cf))
+   ring(pc,0,y,.726,.329,.009,glow(0x235b68))
+   const rotor=group(pc,0,y,.733)
+   for(let i=0;i<7;i++){
+     const blade=group(rotor)
+     blade.rotation.z=i*Math.PI*2/7
+     ball(blade,.04,.155,0,.065,.135,.012,0x31535b).rotation.z=-.36
+   }
+   ball(rotor,0,0,.018,.083,.083,.025,ink)
+   return rotor
+ })
+ // Curled up on a padded bed, chin resting on her front paws.
+ const pup=group(root,portrait?-1.14:-3.76,floor,edge-.28)
+ if(portrait)pup.scale.setScalar(.85)
+ shadow(pup.position.x,pup.position.z,3,1.85,floor+.01)
+ ball(pup,0,.12,0,1.18,.145,.74,0x37404a)
+ ball(pup,0,.2,0,1.1,.112,.65,0x79534a)
+ const fill=new T.PointLight(0xffe0bb,2.2,2.3)
+ pup.add(fill)
+ fill.position.set(.6,1.32,1.5)
+ const chest=sleepingDog(pup,portrait)
  box(root,-.10,.022,.6,spots===narrow?3.27:4.13,.04,2.38,0x13191b,.02)
  function panel(g:T.Object3D,w:number,h:number,z:number,paint:(c:CanvasRenderingContext2D)=>void){
  return mesh(g,0,0,z,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture(paint)}))
@@ -216,14 +266,13 @@ function build(city:T.Texture,spots:number[][]){
  return target
  })
  const hits=[...targets,monitor]
- return {root,objects,markers,targets,steam,vapor,hits}
+ return {root,objects,markers,targets,steam,vapor,hits,chest,fans}
 }
 
 function Scene({id,hover,pick,over}:Props){
  const ratioNow=useThree(s=>s.size.width/s.size.height)
  const layout=ratioNow<.89?narrow:spots
- const city=useLoader(T.TextureLoader,'/city.png')
- const {root,objects,markers,targets,steam,vapor,hits}=useMemo(()=>build(city,layout),[city,layout])
+ const {root,objects,markers,targets,steam,vapor,hits,chest,fans}=useMemo(()=>build(layout),[layout])
  const {gl,camera}=useThree()
  useEffect(()=>{
    const canvas=gl.domElement, ray=new T.Raycaster(), pointer=new T.Vector2()
@@ -259,15 +308,18 @@ function Scene({id,hover,pick,over}:Props){
  const cam=camera as T.PerspectiveCamera,ratio=size.width/size.height,mobile=size.width<=700
  const k=state.reduce.matches?1:1-Math.exp(-dt*6)
  const active=id>=0
- const target=active?new T.Vector3(...layout[id]):new T.Vector3(0,layout===narrow?.47:.98,0)
+ const target=active?new T.Vector3(...layout[id]):new T.Vector3(0,layout===narrow?-.15:.11,0)
  const pos=target.clone()
- const dist=active?(id===1||id===0?5.4:4.1)*Math.max(1,.89/ratio):layout===narrow?Math.max(14,12.6/ratio**.5):Math.max(9.95,17.8/ratio)
- const angle=active?(id===0?1.08:.48):layout===narrow?.67:.385
+ const dist=active?(id===1||id===0?5.4:4.1)*Math.max(1,.89/ratio):layout===narrow?Math.max(14,12.6/ratio**.5):Math.max(12.65,18/ratio)
+ const angle=active?(id===0?1.08:.48):layout===narrow?.49:.32
  pos.z+=Math.cos(angle)*dist;pos.y+=Math.sin(angle)*dist
  if(!state.reduce.matches&&!mobile){pos.x+=pointer.x*.41;pos.y+=pointer.y*.19}
  cam.position.lerp(pos,k);state.target.lerp(target,k);cam.lookAt(state.target)
  state.offset.lerp(new T.Vector2(active&&!mobile?.21:0,active&&mobile?.238:0),k)
  cam.setViewOffset(size.width,size.height,size.width*state.offset.x,size.height*state.offset.y,size.width,size.height)
+ const t=vapor.uniforms.time.value
+ chest.scale.y=1+.034*Math.sin(t*1.7)
+ for(const fan of fans)fan.rotation.z=-t*1.24
  steam.quaternion.copy(cam.quaternion)
  if(!state.reduce.matches)vapor.uniforms.time.value+=Math.min(dt,.08)
  markers.forEach((g,i)=>{
@@ -282,12 +334,17 @@ function Scene({id,hover,pick,over}:Props){
  <pointLight position={[3.82,2.4,.69]} color="#ffbb74" intensity={8}/>
  <pointLight position={[-.55,1.45,-.83]} color="#31dfff" intensity={hover===targets.length?4:1.45}/>
  <directionalLight position={[2,4,-6]} color="#62dcff" intensity={1.45}/>
- <primitive object={root}/>
+ <City/><primitive object={root}/>
  {targets.map((target,i)=><primitive key={i} object={target}/>)}
  </>
 }
 export default function Room(props:Props){
  return <Canvas camera={{position:[0,4.8,9.5],fov:35}} dpr={[1,1.6]} gl={{antialias:true,toneMapping:T.NoToneMapping}} style={{cursor:props.hover>=0?'pointer':'default'}}><Scene {...props}/></Canvas>
 }
+
+
+
+
+
 
 

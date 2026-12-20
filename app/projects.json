@@ -1,0 +1,58 @@
+[
+  {
+    "title": "Shaasu Journal",
+    "description": "An Android journal for tracking moods, setting goals, and writing private entries. It includes reminders, an encrypted vault, and AES-256-GCM encryption for backups.",
+    "tags": [
+      "Java",
+      "XML"
+    ],
+    "url": "https://github.com/Shaa-su/Shaasu-Journal"
+  },
+  {
+    "title": "ArchitecturaLink",
+    "description": "An architecture portfolio platform where architects can publish projects through a CMS, showcase interactive 3D models, and chat with clients in real time.",
+    "tags": [
+      "Next.js",
+      "Node.js",
+      "TypeScript",
+      "PostgreSQL",
+      "CSS",
+      "JSON"
+    ],
+    "url": ""
+  },
+  {
+    "title": "Dentalkey",
+    "description": "A clinic booking site where patients can sign in, schedule appointments on a phone or computer, and receive confirmation by email.",
+    "tags": [
+      "PHP",
+      "JavaScript",
+      "HTML",
+      "CSS"
+    ],
+    "url": "https://github.com/Shaa-su/DentalKey"
+  },
+  {
+    "title": "HoloStream",
+    "description": "An Android app for finding Hololive members and seeing who is live. Search by name, browse by generation, or open a profile to watch a live stream on YouTube. The app uses the Hololive API and syncs data with Firebase.",
+    "tags": [
+      "Java",
+      "XML",
+      "Firebase",
+      "Hololive API"
+    ],
+    "url": "https://github.com/Shaa-su/HoloStream"
+  },
+  {
+    "title": "RolexNiMossing",
+    "description": "A demo watch store where shoppers can search and sort watches, manage their cart, and receive automated order confirmations by email.",
+    "tags": [
+      "PHP",
+      "MySQL",
+      "JavaScript",
+      "HTML",
+      "CSS"
+    ],
+    "url": "https://github.com/Shaa-su/RolexniMossingv2"
+  }
+]

@@ -1,11 +1,12 @@
+import {frameLoop} from './frameLoop'
 import {sleepingDog} from './Dog'
-import City from './City'
-import {Canvas,useFrame,useThree} from '@react-three/fiber'
-import {useMemo,useEffect} from 'react'
+import {skyline} from './City'
+
+import {useEffect,useRef,useState} from 'react'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
-type Props={lit:boolean,id:number,hover:number,pick:(i:number)=>void,over:(i:number)=>void}
+type Props={onFailure:()=>void,onReady:()=>void,lit:boolean,id:number,hover:number,pick:(i:number)=>void,over:(i:number)=>void}
 const spots=[[-3.14,.15,1.51],[3.83,.6,-.86],[2.58,.56,.46],[-2.98,.71,-.38],[3.58,.56,1.12]]
 const ink=0x161d23,gold=0xcd9550,steel=0x596571
 const glow=(color:number)=>new T.MeshBasicMaterial({color})
@@ -17,22 +18,45 @@ function texture(draw:(c:CanvasRenderingContext2D)=>void){
  const t=new T.CanvasTexture(el);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  return t
 }
-const narrow=[[-1.78,.15,2.68],[1.65,.6,-.42],[0,.56,2.64],[-2,.71,.32],[1.69,.56,2.67]]
-function build(spots:number[][]){
+const narrow=[[-1.78,.15,2.68],[2.5,.51,.12],[0,.56,2.64],[-2.31,.71,.13],[1.69,.56,2.67]]
+function* build(spots:number[][]){
  const root=new T.Group()
  function group(g:T.Object3D,x=0,y=0,z=0){
  const a=new T.Group();g.add(a);a.position.set(x,y,z);return a
  }
  type Finish=number|T.Material
+ const finishes=new Map<number,T.MeshStandardMaterial>()
+ function finish(color:number){
+   let material=finishes.get(color)
+   if(!material){
+     material=new T.MeshStandardMaterial({color,roughness:.51,metalness:color===gold||color===steel?.52:.12})
+     finishes.set(color,material)
+   }
+   return material
+ }
+ const sphere=new T.SphereGeometry(1,32,24)
+ const shapes=new Map<string,T.BufferGeometry>()
+ function shared(key:string,create:()=>T.BufferGeometry){
+   let shape=shapes.get(key)
+   if(!shape){
+     shape=create()
+     shapes.set(key,shape)
+   }
+   return shape
+ }
  function mesh(g:T.Object3D,x:number,y:number,z:number,geo:T.BufferGeometry,m:Finish){
- const a=new T.Mesh(geo,typeof m==='number'?new T.MeshStandardMaterial({color:m,roughness:.51,metalness:m===gold||m===steel?.52:.12}):m)
+ const a=new T.Mesh(geo,typeof m==='number'?finish(m):m)
  g.add(a);a.position.set(x,y,z);return a
  }
- const box=(g:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,m:Finish,r=0)=>mesh(g,x,y,z,r?new RoundedBoxGeometry(w,h,d,3,r):new T.BoxGeometry(w,h,d),m)
- const disc=(g:T.Object3D,x:number,y:number,z:number,r:number,h:number,m:Finish,base=r)=>mesh(g,x,y,z,new T.CylinderGeometry(r,base,h,56),m)
- const ring=(g:T.Object3D,x:number,y:number,z:number,r:number,t:number,m:Finish)=>mesh(g,x,y,z,new T.TorusGeometry(r,t,12,64),m)
+ const box=(g:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,m:Finish,r=0)=>{
+   const geometry=shared(['box',w,h,d,r].join(','),()=>
+     r?new RoundedBoxGeometry(w,h,d,3,r):new T.BoxGeometry(w,h,d))
+   return mesh(g,x,y,z,geometry,m)
+ }
+ const disc=(g:T.Object3D,x:number,y:number,z:number,r:number,h:number,m:Finish,base=r)=>mesh(g,x,y,z,shared(['disc',r,base,h].join(','),()=>new T.CylinderGeometry(r,base,h,56)),m)
+ const ring=(g:T.Object3D,x:number,y:number,z:number,r:number,t:number,m:Finish)=>mesh(g,x,y,z,shared(['ring',r,t].join(','),()=>new T.TorusGeometry(r,t,12,64)),m)
  function ball(g:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,m:Finish){
- const s=mesh(g,x,y,z,new T.SphereGeometry(1,32,24),m);s.scale.set(w,h,d);return s
+ const s=mesh(g,x,y,z,sphere,m);s.scale.set(w,h,d);return s
  }
  const stain=texture(c=>{
  c.scale(2,1);const grad=c.createRadialGradient(256,256,0,256,256,256)
@@ -46,6 +70,7 @@ function build(spots:number[][]){
  for(let i=0;i<12;i++)box(root,0,3.8+i*.21,-4.5,24,.05,.39,ink).rotation.x=.33
  box(root,0,-12.16,-3.85,90,24,.12,glow(0x04080b))
  box(root,0,-.22,-3,22,.34,1,ink)
+ yield
  const wood=texture(c=>{
  c.fillStyle='#58362a';c.fillRect(0,0,1024,512)
  for(let i=0;i<4300;i++){
@@ -77,6 +102,7 @@ function build(spots:number[][]){
    c.fillStyle=gradient;c.fillRect(0,0,1024,512)
  })
  mesh(root,0,floor+.003,edge-.6,new T.PlaneGeometry(24,4),new T.MeshBasicMaterial({map:wash,transparent:true,depthWrite:false,blending:T.AdditiveBlending})).rotation.x=-Math.PI/2
+ yield
  const pc=group(root,portrait?1.69:3.91,floor,edge-.93)
  pc.rotation.y=-.22
  shadow(pc.position.x,pc.position.z,2.35,2.55,floor+.009)
@@ -96,24 +122,26 @@ function build(spots:number[][]){
  })
  // Curled up on a padded bed, chin resting on her front paws.
  const pup=group(root,portrait?-1.14:-3.76,floor,edge-.28)
- if(portrait)pup.scale.setScalar(.85)
+ if(portrait)pup.scale.setScalar(.98)
  shadow(pup.position.x,pup.position.z,3,1.85,floor+.01)
  ball(pup,0,.12,0,1.18,.145,.74,0x37404a)
  ball(pup,0,.2,0,1.1,.112,.65,0x79534a)
  const fill=new T.PointLight(0xffe0bb,2.2,2.3)
  pup.add(fill)
  fill.position.set(.6,1.32,1.5)
+ yield
  const chest=sleepingDog(pup,portrait)
- box(root,-.10,.022,.6,spots===narrow?3.27:4.13,.04,2.38,0x13191b,.02)
+ box(root,portrait?-.15:-.10,.022,.6,portrait?3.16:4.13,.04,2.38,0x13191b,.02)
  function panel(g:T.Object3D,w:number,h:number,z:number,paint:(c:CanvasRenderingContext2D)=>void){
  return mesh(g,0,0,z,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture(paint)}))
  }
+ yield
  const monitor=group(root),codeMonitor=group(root)
  for(const side of [false,true]){
- const x=side?1.8:-.98,w=side?1.42:3.82,h=side?2.46:2.12
- const g=group(side?codeMonitor:monitor,x,1.65,-1.35)
+ const x=portrait?(side?2.32:-.39):(side?1.8:-.98),w=side?1.42:3.82,h=side?2.46:2.12
+ const g=group(side?codeMonitor:monitor,x,1.65,portrait?-2.05:-1.35)
  g.rotation.y=side?-.32:.07
- shadow(x,-1.31,2,1.35)
+ shadow(x,g.position.z+.04,2,1.35)
  box(g,0,-1.59,0,1.19,.1,.83,ink,.045)
  box(g,0,-1,.0,.24,1,.18,steel)
  box(g,0,0,0,w+.16,h+.18,.17,ink,.06)
@@ -138,18 +166,32 @@ function build(spots:number[][]){
  c.shadowBlur=0;c.fillStyle='#0004';for(let i=0;i<512;i+=4)c.fillRect(0,i,1024,1)
  })
  }
+ yield
  const kb=group(root,spots===narrow?-.4:-.69,.1,1.02);kb.rotation.y=.04
  box(kb,0,0,0,2.54,.11,.94,ink,.05)
  box(kb,0,.055,0,2.43,.01,.85,new T.MeshBasicMaterial({color:0x39717a}))
+ const keys=new T.InstancedMesh(new RoundedBoxGeometry(.15,.08,.155,3,.018),finish(0x29353b),68)
+ kb.add(keys)
+ const placement=new T.Matrix4()
+ let slot=0
  for(let i=0;i<5;i++)for(let j=0;j<15;j++){
  if(i===4&&j>4&&j<10)continue
  const space=i===4&&j===4
+ if(!space && (i||j)){
+   keys.setMatrixAt(slot++,placement.makeTranslation((j-7)*.161,.095,(i-2)*.168))
+   continue
+ }
  box(kb,space?-.08:(j-7)*.161,.095,(i-2)*.168,space?.95:.15,.08,.155,!i&&!j?gold:0x29353b,.018)
  }
  ball(root,1.07,.12,1,.231,.14,.37,ink);box(root,1.07,.255,.91,.027,.016,.09,ice)
  // Pivoting brass task light
- shadow(-4.62,-1,1.7,1.3)
+
  const fixture=group(root),bulb=glow(0xffde97)
+ if(portrait){
+   fixture.scale.setScalar(.81)
+   fixture.position.set(.58,0,-.14)
+ }
+ shadow(portrait?-3.16:-4.62,portrait?-.95:-1,1.7,1.3)
  disc(fixture,-4.62,.08,-1,.51,.16,ink)
  for(const [x,y,a] of [[-4.96,.96,.41],[-4.68,2.29,-.88]]){
  box(fixture,x,y,-1,.23,1.8,.18,new T.MeshBasicMaterial({visible:false})).rotation.z=a
@@ -160,7 +202,7 @@ function build(spots:number[][]){
  disc(lamp,0,0,0,.24,.56,ink,.57);disc(lamp,0,-.282,0,.56,.034,gold)
  disc(lamp,0,-.303,0,.52,.02,bulb);ball(lamp,0,-.31,0,.18,.15,.18,bulb)
  // Coffee and paper
- const mug=group(root,-4.63,0,.04)
+ const mug=group(root,portrait?-2.89:-4.63,0,portrait?1.4:.04)
  shadow(mug.position.x,mug.position.z,1.33,1.1)
  const ceramic=new T.MeshStandardMaterial({color:0x505555,roughness:.28,side:T.DoubleSide})
  const profile=[[0,0],[.28,0],[.304,.025],[.35,.634],[.346,.651],[.332,.658],[.318,.65],[.308,.51]]
@@ -182,6 +224,7 @@ function build(spots:number[][]){
  })
  disc(mug,0,.589,0,.316,.012,new T.MeshStandardMaterial({map:coffee,roughness:.22,emissiveMap:coffee,emissive:0x916133}))
  // Soft, curling vapor that disperses as it rises.
+ yield
  const vapor=new T.ShaderMaterial({
    transparent:true,depthWrite:false,uniforms:{time:{value:0}},
    vertexShader:`varying vec2 vUv;
@@ -202,12 +245,14 @@ function build(spots:number[][]){
    }`
  })
  const steam=mesh(mug,0,1.21,0,new T.PlaneGeometry(1,1.22),vapor)
+ yield
  const objects=spots.map(([x,,z],i)=>{
  const g=group(root,x,0,z);
  shadow(x,z,[2.37,3,1.55,1.49,1.75][i],i===0?2.45:1.51)
  return g
  })
  const [book,house,tooth,phone,watch]=objects
+ if(portrait)house.scale.setScalar(.83)
  book.rotation.y=.24
  box(book,0,.121,0,1.27,.17,1.62,0xf0dcb3,.04)
  for(const y of [.03,.23])box(book,0,y,0,1.34,.056,1.69,0x193e40,.024)
@@ -254,32 +299,118 @@ function build(spots:number[][]){
  box(face,.301*Math.sin(a),.301*Math.cos(a),.12,.021,.066,.013,amber).rotation.z=-a
  }
  for(const a of [-.92,1.03])box(face,-.11*Math.sin(a),.11*Math.cos(a),.14,.018,.25,.018,amber).rotation.z=a
- const markers=spots.map(([x,y,z],i)=>{
- const g=group(root,x,[.53,1.6,1.33,1.8,1.46][i],z)
- ring(g,0,0,0,.078,.009,ice);ball(g,0,0,0,.029,.029,.029,ice);;return g
+ yield
+ const heights=portrait?[.53,1.56,1.33,1.76,.78]:[.53,1.6,1.33,1.8,1.46]
+ const markers=spots.map(([x,,z],i)=>{
+ const g=group(root,x,heights[i],z)
+ // Place the watch marker beside its face, clear of the house behind it.
+ if(portrait && i===4)g.position.x+=.72
+ ring(g,0,0,0,.078,.009,ice);ball(g,0,0,0,.029,.029,.029,ice);return g
  })
  // Keep each project as an independent event target outside the scenery.
+ const hitSphere=new T.SphereGeometry(.21,12,8)
+ const hit=new T.MeshBasicMaterial({visible:false})
  const targets=objects.map((object,i)=>{
  const target=new T.Group()
  target.add(object,markers[i])
  const [w,h,d]=[[1.44,.35,1.78],[2.08,1.24,1.55],[.96,1.1,.84],[.9,1.58,.49],[1.05,1.23,.93]][i]
- const hit=new T.MeshBasicMaterial({visible:false})
  box(object,0,h/2,0,w,h,d,hit)
- mesh(target,0,0,0,new T.SphereGeometry(.21,12,8),hit).position.copy(markers[i].position)
+ mesh(target,0,0,0,hitSphere,hit).position.copy(markers[i].position)
  return target
  })
  const hits=[...targets,monitor,fixture,codeMonitor]
  return {root,objects,markers,targets,steam,vapor,hits,chest,fans,bulb}
 }
 
-function Scene({lit,id,hover,pick,over}:Props){
- const ratioNow=useThree(s=>s.size.width/s.size.height)
- const layout=ratioNow<.89?narrow:spots
- const {root,objects,markers,targets,steam,vapor,hits,chest,fans,bulb}=useMemo(()=>build(layout),[layout])
- useEffect(()=>{bulb.color.setHex(lit?0xffde97:0x32383a)},[lit,bulb])
- const {gl,camera}=useThree()
- useEffect(()=>{
-   const canvas=gl.domElement, ray=new T.Raycaster(), pointer=new T.Vector2()
+type Built=ReturnType<typeof build> extends Generator<unknown,infer Result,unknown>?Result:never
+
+// Yield between scene sections without accumulating nested timer delays.
+const pause=()=> (window as Window & {scheduler?:{yield?:()=>Promise<void>}}).scheduler?.yield?.()
+ ?? new Promise<void>(resolve=>setTimeout(resolve,0))
+
+function release(scene:T.Scene){
+ const materials=new Set<T.Material>()
+ const textures=new Set<T.Texture>()
+ const geometry=new Set<T.BufferGeometry>()
+ scene.traverse(obj=>{
+   if(obj instanceof T.InstancedMesh)obj.dispose()
+   if(obj instanceof T.Mesh||obj instanceof T.Points||obj instanceof T.LineSegments){
+     geometry.add(obj.geometry)
+     for(const mat of [obj.material].flat())materials.add(mat)
+   }
+ })
+ for(const mat of materials){
+   for(const v of Object.values(mat))if(v instanceof T.Texture)textures.add(v)
+   mat.dispose()
+ }
+ geometry.forEach(g=>g.dispose())
+ textures.forEach(t=>t.dispose())
+}
+
+function mount(canvas:HTMLCanvasElement,props:()=>Props,portrait:boolean,light:boolean,refresh:{current:()=>void}){
+ const scene=new T.Scene()
+ const camera=new T.PerspectiveCamera(35,.1,.1,1000)
+ const layout=portrait?narrow:spots
+ const size={width:1,height:1}
+ const pointer=new T.Vector2()
+ const ray=new T.Raycaster()
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+ const lamp=new T.PointLight(0xffac58,29)
+ if(portrait)lamp.position.set(-2.41,1.73,-.83)
+ else lamp.position.set(-3.69,2.13,-.85)
+ const warm=new T.PointLight(0xffbb74,8)
+ warm.position.set(3.82,2.4,.69)
+ const screen=new T.PointLight(0x31dfff,1.45)
+ screen.position.set(-.55,1.45,-.83)
+ const rim=new T.DirectionalLight(0x62dcff,1.45)
+ rim.position.set(2,4,-6)
+ scene.add(lamp,warm,screen,rim,new T.HemisphereLight(0xc8edff,0x604437,1.16))
+ const gl=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
+ let dpr=Math.min(window.devicePixelRatio,light?1.15:1.6)
+ let stopped=false,seconds=0,frames=0,slow=0
+ const events=new AbortController()
+ const {signal}=events
+ function resize(){
+   size.width=Math.max(1,canvas.clientWidth)
+   size.height=Math.max(1,canvas.clientHeight)
+   gl.setDrawingBufferSize(size.width,size.height,dpr)
+ }
+ resize()
+ window.addEventListener('resize',()=>{resize();refresh.current()},{signal})
+ const state={frames:0,aim:new T.Vector3(),position:new T.Vector3(),shift:new T.Vector2(),target:new T.Vector3(0,1,0),offset:new T.Vector2(),reduce}
+
+ async function start(){
+   const steps=build(layout)
+   let model:Built
+   while(true){
+     await pause()
+     if(stopped)return
+     const step=steps.next()
+     if(step.done){model=step.value;break}
+   }
+   const {root,objects,markers,targets,steam,vapor,hits,chest,fans,bulb}=model
+   scene.add(root,...targets)
+   await pause()
+   if(stopped)return
+   const city=skyline(light)
+   scene.add(city.root)
+   // Bake static local transforms once. Animated parents still propagate
+   // their world transforms to their children, including the dog's breathing.
+   const moving=new Set<T.Object3D>([chest,steam,...fans,...markers,...objects])
+   scene.traverse(node=>{
+     if(!moving.has(node)){
+       node.updateMatrix()
+       node.matrixAutoUpdate=false
+     }
+   })
+   // Compile with the final light set. Let the browser service input while
+   // the driver links programs, then upload textures only for visible objects.
+   // Mobile startup tested faster with on-demand compilation.
+   if(!light && gl.extensions.has('KHR_parallel_shader_compile')){
+     await gl.compileAsync(scene,camera)
+   }
+   await pause()
+   if(stopped)return
    function projectAt(e:MouseEvent){
      const rect=canvas.getBoundingClientRect()
      pointer.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
@@ -292,65 +423,107 @@ function Scene({lit,id,hover,pick,over}:Props){
      }
      return -1
    }
-   function move(e:PointerEvent){over(projectAt(e))}
-   function leave(){over(-1)}
-   function select(e:MouseEvent){
+   const loop=frameLoop(light,reduce,signal,draw)
+   refresh.current=loop.wake
+   canvas.addEventListener('webglcontextrestored',loop.wake,{signal})
+   let pending:PointerEvent|null=null
+   canvas.addEventListener('pointermove',e=>{
+     if(e.pointerType==='touch')return
+     pending=e
+     loop.wake()
+   },{signal})
+   canvas.addEventListener('pointerleave',()=>{pending=null;props().over(-1)},{signal})
+   canvas.addEventListener('click',e=>{
+     pending=null
      const index=projectAt(e)
-     if(index>=0)pick(index)
+     if(index>=0)props().pick(index)
+   },{signal})
+
+   function draw(dt:number,refreshDt:number){
+     if(pending){
+       const index=projectAt(pending)
+       pending=null
+       if(index!==props().hover)props().over(index)
+     }
+     if(light && refreshDt>0 && refreshDt<=.4){
+       seconds+=refreshDt
+       frames++
+       if(seconds>=2){
+         slow=frames/seconds<28?slow+1:0
+         if(slow>=2 && dpr>.8){
+           dpr=Math.max(.8,dpr-.18)
+           resize()
+           slow=0
+         }
+         seconds=frames=0
+       }
+     }
+     const {lit,hover,id}=props()
+     bulb.color.setHex(lit?0xffde97:0x32383a)
+     lamp.intensity=lit?29:0
+     screen.intensity=hover===targets.length?4:1.45
+     if(!reduce.matches)city.time.value+=Math.min(dt,.08)
+     const cam=camera,ratio=size.width/size.height,mobile=size.width<=940 && size.height>size.width
+     const k=state.frames===0||state.reduce.matches?1:1-Math.exp(-dt*6)
+     const active=id>=0
+     state.frames++
+     const target=active?state.aim.fromArray(layout[id]):state.aim.set(0,portrait?-.15:.11,0)
+     const pos=state.position.copy(target)
+     // Fit the portrait desk width at the depth of the mug and house.
+     // Also reserve vertical space for the navigation on short screens.
+     const halfFov=Math.tan(T.MathUtils.degToRad(cam.fov/2))
+     const portraitFit=Math.max(16.5,1.55+3.68/(ratio*halfFov))
+     const landscapeFit=Math.max(size.height<=500?15.3:12.65,18/ratio)
+     const focusFit=(id===1||id===0?5.4:4.1)*Math.max(1,.89/ratio,mobile?1.8:1)
+     const dist=active?focusFit:portrait?portraitFit:landscapeFit
+     const angle=active?(id===0?1.08:.48):layout===narrow?.49:.32
+     pos.z+=Math.cos(angle)*dist;pos.y+=Math.sin(angle)*dist
+     if(!state.reduce.matches&&!mobile){pos.x+=pointer.x*.41;pos.y+=pointer.y*.19}
+     cam.position.lerp(pos,k);state.target.lerp(target,k);cam.lookAt(state.target)
+     state.offset.lerp(state.shift.set(active&&!mobile?.21:0,active&&mobile?.238:0),k)
+     cam.setViewOffset(size.width,size.height,size.width*state.offset.x,size.height*state.offset.y,size.width,size.height)
+     const t=vapor.uniforms.time.value
+     chest.scale.y=1+.034*Math.sin(t*1.7)
+     for(const fan of fans)fan.rotation.z=-t*1.24
+     steam.quaternion.copy(cam.quaternion)
+     if(!state.reduce.matches)vapor.uniforms.time.value+=Math.min(dt,.08)
+     markers.forEach((g,i)=>{
+       g.visible=!active;g.quaternion.copy(cam.quaternion)
+       g.scale.setScalar(hover===i?1.46:1)
+       objects[i].position.y+=((hover===i&&!active?.09:0)-objects[i].position.y)*k
+     })
+
+     gl.render(scene,camera)
+     if(state.frames===1)props().onReady()
    }
-   canvas.addEventListener('pointermove',move)
-   canvas.addEventListener('pointerleave',leave)
-   canvas.addEventListener('click',select)
-   return ()=>{
-     canvas.removeEventListener('pointermove',move)
-     canvas.removeEventListener('pointerleave',leave)
-     canvas.removeEventListener('click',select)
-   }
- },[camera,gl,hits,pick,over])
- const state=useMemo(()=>({target:new T.Vector3(0,1,0),offset:new T.Vector2(),reduce:matchMedia('(prefers-reduced-motion: reduce)')}),[])
- useFrame(({camera,size,pointer},dt)=>{
- const cam=camera as T.PerspectiveCamera,ratio=size.width/size.height,mobile=size.width<=700
- const k=state.reduce.matches?1:1-Math.exp(-dt*6)
- const active=id>=0
- const target=active?new T.Vector3(...layout[id]):new T.Vector3(0,layout===narrow?-.15:.11,0)
- const pos=target.clone()
- const dist=active?(id===1||id===0?5.4:4.1)*Math.max(1,.89/ratio):layout===narrow?Math.max(14,12.6/ratio**.5):Math.max(12.65,18/ratio)
- const angle=active?(id===0?1.08:.48):layout===narrow?.49:.32
- pos.z+=Math.cos(angle)*dist;pos.y+=Math.sin(angle)*dist
- if(!state.reduce.matches&&!mobile){pos.x+=pointer.x*.41;pos.y+=pointer.y*.19}
- cam.position.lerp(pos,k);state.target.lerp(target,k);cam.lookAt(state.target)
- state.offset.lerp(new T.Vector2(active&&!mobile?.21:0,active&&mobile?.238:0),k)
- cam.setViewOffset(size.width,size.height,size.width*state.offset.x,size.height*state.offset.y,size.width,size.height)
- const t=vapor.uniforms.time.value
- chest.scale.y=1+.034*Math.sin(t*1.7)
- for(const fan of fans)fan.rotation.z=-t*1.24
- steam.quaternion.copy(cam.quaternion)
- if(!state.reduce.matches)vapor.uniforms.time.value+=Math.min(dt,.08)
- markers.forEach((g,i)=>{
- g.visible=!active;g.quaternion.copy(cam.quaternion)
- g.scale.setScalar(hover===i?1.46:1)
- objects[i].position.y+=((hover===i&&!active?.09:0)-objects[i].position.y)*k
+   loop.start()
+ }
+ const task=start().catch(error=>{
+   if(!stopped){console.error(error);props().onFailure()}
  })
- })
- return <>
- <hemisphereLight args={[0xc8edff,0x604437,1.16]}/>
- <pointLight position={[-3.69,2.13,-.85]} color="#ffac58" intensity={lit?29:0}/>
- <pointLight position={[3.82,2.4,.69]} color="#ffbb74" intensity={8}/>
- <pointLight position={[-.55,1.45,-.83]} color="#31dfff" intensity={hover===targets.length?4:1.45}/>
- <directionalLight position={[2,4,-6]} color="#62dcff" intensity={1.45}/>
- <City/><primitive object={root}/>
- {targets.map((target,i)=><primitive key={i} object={target}/>)}
- </>
+ return ()=>{
+   stopped=true
+   events.abort()
+   refresh.current=()=>{}
+   void task.finally(()=>{release(scene);gl.dispose()})
+ }
+}
+
+function mode(){
+ return {portrait:innerWidth/innerHeight<.89,light:innerWidth<=700||matchMedia('(pointer: coarse)').matches}
 }
 export default function Room(props:Props){
- return <Canvas camera={{position:[0,4.8,9.5],fov:35}} dpr={[1,1.6]} gl={{antialias:true,toneMapping:T.NoToneMapping}} style={{cursor:props.hover>=0?'pointer':'default'}}><Scene {...props}/></Canvas>
+ const ref=useRef<HTMLCanvasElement>(null)
+ const refresh=useRef<()=>void>(()=>{})
+ const current=useRef(props)
+ current.current=props
+ const [{portrait,light},setMode]=useState(mode)
+ useEffect(()=>{
+   const handle=()=>setMode(mode())
+   window.addEventListener('resize',handle)
+   return ()=>window.removeEventListener('resize',handle)
+ },[])
+ useEffect(()=>mount(ref.current!,()=>current.current,portrait,light,refresh),[portrait,light])
+ useEffect(()=>{refresh.current()},[props.id,props.hover,props.lit])
+ return <canvas ref={ref} style={{display:'block',width:'100%',height:'100%',cursor:props.hover>=0?'pointer':'default'}}/>
 }
-
-
-
-
-
-
-
-
-

@@ -15,10 +15,9 @@ export function sleepingDog(bed:T.Group,compact:boolean){
   const pieces:T.BufferGeometry[]=[]
   const normals:number[]=[],fringe:number[]=[],shades:number[]=[]
   let transform=new T.Matrix4()
-  function add(geo:T.BufferGeometry,color:number){
-    geo.applyMatrix4(transform)
-    const g=geo.index?geo.toNonIndexed():geo
-    if(g!==geo)geo.dispose()
+  function add(g:T.BufferGeometry,color:number){
+    g.applyMatrix4(transform)
+    // Keep indices through the merge so adjacent triangles share GPU vertices.
     g.deleteAttribute('uv')
     if(g.hasAttribute("color")){pieces.push(g);return}
     const rgb=new T.Color(color)
@@ -28,16 +27,22 @@ export function sleepingDog(bed:T.Group,compact:boolean){
     pieces.push(g)
   }
   // Fine tapered locks with shaded roots. The points follow the direction of growth.
+  const side=new T.Vector3(),tip=new T.Vector3(),direction=new T.Vector3()
+  const point=new T.Vector3(),tint=new T.Color()
+  function vertex(p:T.Vector3,shade:number){
+    p.applyMatrix4(transform)
+    normals.push(direction.x,direction.y,direction.z)
+    fringe.push(p.x,p.y,p.z)
+    shades.push(tint.r*shade,tint.g*shade,tint.b*shade)
+  }
   function lock(root:T.Vector3,normal:T.Vector3,flow:T.Vector3,len:number,width:number,color:number){
-    const side=normal.clone().cross(flow).normalize().multiplyScalar(width)
-    const tip=root.clone().addScaledVector(flow,len).addScaledVector(normal,len*.34)
-    const c=new T.Color(color).multiplyScalar(.83+random()*.31)
-    const direction=normal.clone().transformDirection(transform)
-    for(const [point,shade] of [[root.clone().add(side),.81],[root.clone().sub(side),.91],[tip,1.09]] as const){
-      normals.push(direction.x,direction.y,direction.z)
-      fringe.push(...point.applyMatrix4(transform).toArray())
-      shades.push(c.r*shade,c.g*shade,c.b*shade)
-    }
+    side.crossVectors(normal,flow).normalize().multiplyScalar(width)
+    tip.copy(root).addScaledVector(flow,len).addScaledVector(normal,len*.34)
+    tint.setHex(color).multiplyScalar(.83+random()*.31)
+    direction.copy(normal).transformDirection(transform)
+    vertex(point.copy(root).add(side),.81)
+    vertex(point.copy(root).sub(side),.91)
+    vertex(tip,1.09)
   }
   function oval(center:XYZ,radii:XYZ,color:number,tilt=0,count=0,length=.046){
     const origin=V(center),scale=V(radii)

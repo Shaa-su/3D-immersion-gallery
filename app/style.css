@@ -12,3 +12,44 @@ footer{bottom:1.6vh;gap:6px}nav button{padding-inline:clamp(9px,1vw,22px)}footer
 .shade{background:linear-gradient(#01080ce6,transparent 20%,transparent 78%,#02060988)}@media(max-height:760px) and (min-width:701px){nav span{display:none}nav button{width:clamp(46px,6vw,88px);justify-content:center;min-height:44px}footer{gap:4px}}
 .controls{display:flex;align-items:center}.lamp{display:grid;place-items:center;width:44px;color:#aec0c6}.lamp[aria-pressed=true]{color:#ffdc97;filter:drop-shadow(0 0 5px #ffc65580)}.lamp:hover{color:white}@media(max-width:540px){.sound span{display:none}}@media(max-width:390px){.lamp{position:absolute;right:3vw;top:42px;background:#071015ad;border-radius:50%}}
 header .github.repository{top:96px}
+.preview{position:fixed;inset:0;pointer-events:none;z-index:-1;display:grid;place-items:center;background:#050a0e url(/skyline.svg) center/cover;transition:opacity .32s ease}
+.preview span{font:14px Consolas,monospace;letter-spacing:1px;color:var(--ice);background:#04090eeb;padding:12px 18px;border:1px solid #93ebec40;border-radius:8px}
+.preview.loaded{opacity:0;visibility:hidden;transition:opacity .32s ease,visibility 0s .32s}
+@media(prefers-reduced-motion:reduce){.preview.loaded{transition:none}}
+
+/* Keep controls clear of phone cutouts and the desk in landscape. */
+@media(max-width:700px){
+ header{top:max(2dvh,env(safe-area-inset-top))}
+ footer{bottom:max(1.6dvh,env(safe-area-inset-bottom))}
+ dialog{margin-bottom:max(2dvh,env(safe-area-inset-bottom));overflow:auto}
+ h1{overflow-wrap:anywhere}
+}
+@media(max-height:500px) and (orientation:landscape){
+ header{top:0;padding-inline:max(3vw,env(safe-area-inset-left),env(safe-area-inset-right))}
+ footer{bottom:max(4px,env(safe-area-inset-bottom))}
+ footer p,nav span,.sound span{display:none}
+ nav{padding:2px}
+ nav button{width:clamp(44px,7vw,62px);min-height:44px;justify-content:center;padding:4px}
+ dialog{width:44vw;margin:auto 3vw auto auto;max-height:94dvh}
+ dialog::backdrop{background:linear-gradient(90deg,transparent,#01070bdd)}
+ article{padding:12px}
+ h1{font-size:25px;margin:0;overflow-wrap:anywhere}
+ article p{font-size:13px;margin:6px 0}
+ aside{margin-bottom:6px}
+}
+
+@media(max-width:940px) and (orientation:portrait){
+ .view header{visibility:hidden}
+ dialog{width:min(94vw,560px);max-height:52dvh;margin:auto auto max(2dvh,env(safe-area-inset-bottom))}
+ dialog::backdrop{background:linear-gradient(transparent 30%,#000c)}
+}
+@media(max-width:700px) and (orientation:landscape){
+ dialog{width:44vw;margin:auto 3vw auto auto;max-height:94dvh}
+ dialog::backdrop{background:linear-gradient(90deg,transparent,#01070bdd)}
+}
+@media(max-width:360px){
+ article{padding:10px 12px}
+ h1{font-size:24px}
+ article p{line-height:1.4}
+ .row:last-child{padding-top:4px}
+}

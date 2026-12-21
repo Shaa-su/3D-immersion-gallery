@@ -1,8 +1,6 @@
 import * as T from 'three'
-import {useEffect,useMemo} from 'react'
-import {useFrame,useThree} from '@react-three/fiber'
 
-function skyline(light:boolean){
+export function skyline(light:boolean){
   // Stable seed keeps the same landmarks when the viewport changes.
   let seed=319
   const rand=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
@@ -154,40 +152,3 @@ function skyline(light:boolean){
   root.add(windowPane)
   return {root,time,pane}
 }
-
-export default function City(){
-  const light=useThree(s=>s.size.width<=700 || matchMedia("(pointer: coarse)").matches)
-  const setDpr=useThree(s=>s.setDpr)
-  const sample=useMemo(()=>({seconds:0,frames:0,slow:0}),[])
-  useEffect(()=>{
-    setDpr(Math.min(window.devicePixelRatio,light?1.15:1.6))
-    sample.seconds=sample.frames=sample.slow=0
-  },[light,setDpr,sample])
-  useFrame(({viewport},dt)=>{
-    if(!light || dt>.4 || document.hidden)return
-    sample.seconds+=dt
-    sample.frames++
-    if(sample.seconds<2)return
-    sample.slow=sample.frames/sample.seconds<28?sample.slow+1:0
-    if(sample.slow>=2 && viewport.dpr>.8){
-      setDpr(Math.max(.8,viewport.dpr-.18))
-      sample.slow=0
-    }
-    sample.frames=sample.seconds=0
-  })
-  const city=useMemo(()=>skyline(light),[light])
-  const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)'),[])
-  useFrame((_,dt)=>{if(!reduced.matches)city.time.value+=Math.min(dt,.08)})
-  useEffect(()=>()=> {
-    city.root.children.forEach(item=>{
-      if(item instanceof T.Mesh||item instanceof T.Points||item instanceof T.LineSegments){
-        if(item instanceof T.InstancedMesh)item.dispose()
-        item.geometry.dispose()
-        item.material.dispose()
-      }
-    })
-    city.pane.dispose()
-  },[city])
-  return <primitive object={city.root}/>
-}
-
